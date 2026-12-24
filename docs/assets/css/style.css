@@ -1,0 +1,50 @@
+/* The tool's own colours. look.js swaps in the site's when you come from raiwet.ca. */
+@layer tool {  /* after the shared layers, before states (see tool.css) */
+
+:where(html) { --brand: #66661a; --text-solid: #1a1a1a; }
+@media (prefers-color-scheme: dark) { :where(html) { --brand: #d3d27a; --text-solid: #ffffff; } }
+
+#contact-form { max-width: 40rem; }
+:is(#contact-status, #label-status, #found):empty { display: none; }
+
+/* People and organizations: how many of each, and an icon for which is which */
+#filter-type span { display: block; line-height: 40px; }  /* as plain text, so the smaller number sits on the same line as the word */
+.type-count { margin-left: 0.1rem; color: color-mix(in srgb, var(--brand) 55%, var(--text-solid)); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#filter-type input:checked + span .type-count { color: var(--brand-ink); }  /* on the filled pill only the ink is readable in every colour of the day */
+.type-icon { flex: none; width: 22px; height: 22px; color: var(--brand); }
+.type-icon svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The list, and selecting from it */
+.tool .contact-name { display: block; font-weight: 600; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+@media (hover: hover) { .tool .contact-name:hover { background: none; text-decoration: underline; } }
+.tool label.contact { margin: 0; }
+.selection { position: sticky; top: calc(var(--pin-h, 0px) + 0.4rem); z-index: 3; margin-top: 1rem; padding: 0.8rem 1rem; border-radius: 20px; background: var(--pill-bg); }  /* stays in reach while scrolling, under the tabs */
+.selection-head { display: flex; justify-content: space-between; gap: 1rem; }
+.selection .row { gap: 0.5rem; margin-bottom: 0; }
+.tool .selection .row button { min-height: 40px; padding: 0.2rem 1rem; background: var(--bg); }
+@media (hover: hover) { .tool .selection .row button:hover { background: color-mix(in srgb, var(--brand) 12%, var(--bg)); } }
+
+/* One contact */
+.tool .card-line { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.8rem; margin: 0; padding: 0.45rem 0; border-top: 1px solid var(--pill-bg); overflow-wrap: anywhere; white-space: pre-line; }
+.tool .card-line:first-child { border-top: 0; }
+
+/* The form: a phone, email or address, with what it is and a bin */
+.detail-rows { display: grid; gap: 0.6rem; }
+.detail-rows:not(:empty) { margin-bottom: 0.6rem; }
+.detail-row { display: grid; grid-template-columns: 8rem minmax(0, 1fr) 40px; gap: 0.5rem; align-items: center; }
+.detail-row:has(.address-boxes) { align-items: start; }
+.address-boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.address-boxes > :first-child { grid-column: 1 / -1; }
+.tool .new-label { position: static; width: 10rem; min-height: 44px; border-style: dashed; border-radius: 22px; background: none; opacity: 1; cursor: text; }  /* it's among the pills, whose own boxes are hidden */
+#more-details summary { width: fit-content; padding: 0.4rem 0; font-weight: 600; cursor: pointer; }
+#more-details .form { margin-top: 0.8rem; }
+@media (max-width: 480px) {
+	.detail-row { grid-template-columns: minmax(0, 1fr) 40px; }
+	.detail-row > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Organize */
+.duplicate { padding: 0.8rem 0; border-top: 1px solid var(--pill-bg); }
+.duplicate p { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
+
+}

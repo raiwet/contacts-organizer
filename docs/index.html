@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<!--
+	Contacts Organizer: raiwet.ca/contacts-organizer/
+	An archive of contacts that isn't tied to Apple or Google: import vCards, sort
+	people into groups and tags, merge duplicates, and download vCards again.
+	Saves on the device first, then to its own Google Sheet
+	(/projects/assets/js/2026-12-23/sheet-script.gs), in a tab called "Contacts".
+	Pictures aren't kept.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; worker-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+		<meta name="robots" content="noindex">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<title>Contacts Organizer</title>
+		<meta name="description" content="Your contacts, kept where you choose, with groups, tags and vCard files in and out.">
+		<!-- How the link looks when shared (Teams, Outlook, Messages, LinkedIn…) -->
+		<meta property="og:type" content="website">
+		<meta property="og:site_name" content="Michael Raiwet">
+		<meta property="og:locale" content="en_CA">
+		<meta property="og:url" content="https://raiwet.ca/contacts-organizer/">
+		<meta property="og:title" content="Contacts Organizer">
+		<meta property="og:description" content="Your contacts, kept where you choose, with groups, tags and vCard files in and out.">
+		<meta property="og:image" content="https://raiwet.ca/contacts-organizer/assets/png/share.png">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta property="og:image:alt" content="Contacts Organizer icon">
+		<meta name="twitter:card" content="summary_large_image">
+
+		<link rel="icon" type="image/png" sizes="192x192" href="assets/png/icon.png">  <!-- home screens need a PNG -->
+		<link rel="icon" type="image/svg+xml" href="assets/svg/icon.svg">
+		<link rel="apple-touch-icon" href="assets/png/icon.png">
+		<link rel="manifest" href="manifest.webmanifest">  <!-- installable as an app -->
+		<meta name="theme-color" content="#66661a">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/scroll.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/tool.css">
+		<link rel="stylesheet" href="/projects/assets/css/2026-12-23/popup.css">
+		<link rel="stylesheet" href="assets/css/style.css">
+		<script src="/projects/assets/js/2026-12-23/store.js"></script>  <!-- a second copy of what's saved on this device -->
+		<script src="/projects/assets/js/2026-12-23/safety.js" data-keys="contacts-organizer contacts-sheet" data-name="Contacts Organizer"></script>  <!-- backups, earlier copies, and warnings when something isn't saved -->
+		<script src="/projects/assets/js/2026-12-23/look.js"></script>  <!-- the site's look, when opened from raiwet.ca -->
+		<script src="/projects/assets/js/2026-12-23/remember.js" data-remember="view filter-type"></script>  <!-- after a refresh: the same tab, and the same place on the page -->
+		<script src="/projects/assets/js/2026-12-23/guide.js" defer></script>  <!-- the Guide: contents on the left, topics on the right -->
+		<script src="/projects/assets/js/2026-12-23/popup.js" defer></script>  <!-- opening and closing the pop-ups -->
+		<script src="/projects/assets/js/2026-12-23/install.js" defer></script>  <!-- works offline, and can be installed -->
+		<script src="/projects/assets/js/2026-12-23/pin.js" defer></script>  <!-- the tab bar stays at the top while scrolling -->
+		<script src="/projects/assets/js/2026-12-23/copy.js" defer></script>  <!-- copy buttons in boxes marked data-copy -->
+</head>
+	<body>
+		<nav class="nav" id="site-nav" data-logo></nav>
+
+		<main class="tool tracker">
+			<img class="logo" src="assets/svg/icon.svg" alt="">
+			<h1>Contacts Organizer</h1>
+
+			<div class="pin">  <!-- stays at the top while scrolling (pin.js) -->
+				<div class="choices views" role="radiogroup" aria-label="View">
+					<label><input type="radio" name="view" value="list" checked><span>Contacts</span></label>
+					<label><input type="radio" name="view" value="add"><span id="add-tab">Add</span></label>
+					<label><input type="radio" name="view" value="organize"><span>Organize</span></label>
+				</div>
+			</div>
+			<div class="sync-bar">
+				<p class="sync-status muted" id="sync-status" role="status"></p>
+			</div>
+
+			<!-- ── Contacts ────────────────────────── -->
+			<section id="view-list">
+				<input id="search" type="text" placeholder="Search your contacts" aria-label="Search" autocomplete="off" enterkeyhint="search">
+				<div class="choices" id="filter-type" role="radiogroup" aria-label="Show only" data-unpick>
+					<label><input type="radio" name="filter-type" value="person"><span>People <b class="type-count" id="person-count"></b></span></label>
+					<label><input type="radio" name="filter-type" value="organization"><span>Organizations <b class="type-count" id="organization-count"></b></span></label>
+				</div>
+				<div class="pair">
+					<select id="filter-group" aria-label="Group"></select>
+					<select id="filter-tag" aria-label="Tag"></select>
+				</div>
+				<div class="list-head"><span class="muted" id="found" role="status"></span></div>
+				<div class="row" id="list-actions">
+					<button type="button" id="select-start">Select</button>
+					<button type="button" id="download-shown">Download vCard</button>
+				</div>
+				<div class="selection" id="selection" hidden>
+					<div class="selection-head"><b id="selected-count" role="status"></b><button type="button" class="link" id="select-all">Select all</button></div>
+					<div class="row">
+						<button type="button" data-needs id="selected-group">Group</button>
+						<button type="button" data-needs id="selected-tag">Tag</button>
+						<button type="button" data-needs id="selected-download">Download</button>
+						<button type="button" data-needs id="selected-delete">Delete</button>
+						<button type="button" id="select-done">Done</button>
+					</div>
+				</div>
+				<div id="contacts"></div>
+				<div class="row"><button type="button" id="more-contacts" hidden>Show more</button></div>
+			</section>
+
+			<!-- ── Add ─────────────────────────────── -->
+			<section id="view-add" hidden>
+				<div class="form" id="contact-form">
+				<div class="editing" id="editing" hidden><span id="editing-name"></span></div>
+				<div class="choices" role="radiogroup" aria-label="A person or an organization">
+					<label><input type="radio" name="type" value="person" checked><span>Person</span></label>
+					<label><input type="radio" name="type" value="organization"><span>Organization</span></label>
+				</div>
+				<div class="fields" id="person-names">
+					<div><label for="first">First name</label><input id="first" type="text" maxlength="100" autocomplete="off"></div>
+					<div><label for="last">Last name</label><input id="last" type="text" maxlength="100" autocomplete="off"></div>
+				</div>
+				<div class="fields">
+					<div><label for="organization">Organization</label><input id="organization" type="text" list="organizations" maxlength="150" autocomplete="off"></div>
+					<div id="title-box"><label for="title">Job title</label><input id="title" type="text" maxlength="150" autocomplete="off"></div>
+				</div>
+				<datalist id="organizations"></datalist>
+				<div role="group" aria-labelledby="phones-label"><span class="label" id="phones-label">Phones</span><div class="detail-rows" id="phones"></div><button type="button" id="add-phone">Add a phone</button></div>
+				<div role="group" aria-labelledby="emails-label"><span class="label" id="emails-label">Emails</span><div class="detail-rows" id="emails"></div><button type="button" id="add-email">Add an email</button></div>
+				<div role="group" aria-labelledby="addresses-label"><span class="label" id="addresses-label">Addresses</span><div class="detail-rows" id="addresses"></div><button type="button" id="add-address">Add an address</button></div>
+				<div role="group" aria-labelledby="groups-label"><span class="label" id="groups-label">Groups</span><div class="choices" id="groups"></div></div>
+				<div role="group" aria-labelledby="tags-label"><span class="label" id="tags-label">Tags</span><div class="choices" id="tags"></div></div>
+				<div><label for="notes">Notes</label><textarea id="notes" rows="2" maxlength="20000"></textarea></div>
+				<details id="more-details">
+					<summary>More details</summary>
+					<div class="form">
+						<div class="fields">
+							<div><label for="prefix">Prefix</label><input id="prefix" type="text" maxlength="40" autocomplete="off" placeholder="Dr."></div>
+							<div><label for="middle">Middle name</label><input id="middle" type="text" maxlength="100" autocomplete="off"></div>
+							<div><label for="suffix">Suffix</label><input id="suffix" type="text" maxlength="40" autocomplete="off" placeholder="P.Geo."></div>
+							<div><label for="department">Department</label><input id="department" type="text" maxlength="150" autocomplete="off"></div>
+						</div>
+						<div><label for="birthday">Birthday <span class="muted" style="font-weight: 400">(yyyy-mm-dd, or mm-dd)</span></label><input id="birthday" type="text" maxlength="10" autocomplete="off" style="max-width: 22rem"></div>
+						<div role="group" aria-labelledby="sites-label"><span class="label" id="sites-label">Websites</span><div class="detail-rows" id="sites"></div><button type="button" id="add-site">Add a website</button></div>
+					</div>
+				</details>
+				<p class="error" id="contact-status" role="alert"></p>
+				<div class="row">
+					<button type="button" class="main" id="save">Save</button>
+					<button type="button" id="cancel-edit" hidden>Cancel</button>
+				</div>
+				<div class="row" id="delete-row" hidden><button type="button" class="quiet" id="delete">Delete this contact</button></div>
+				</div>
+			</section>
+
+			<!-- ── Organize ────────────────────────────── -->
+			<section id="view-organize" hidden>
+				<div class="list-head"><h2>Possible duplicates</h2><span class="muted" id="duplicate-count"></span></div>
+				<div id="duplicates"></div>
+				<div class="list-head"><h2>Groups</h2></div>
+				<div id="group-list"></div>
+				<div class="list-head"><h2>Tags</h2></div>
+				<div id="tag-list"></div>
+			</section>
+
+			<div class="foot">
+				<div id="toast-home"><div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>Undo</button></div></div>
+				<div class="nudge-row">
+					<div class="nudge" id="nudge" role="note" hidden>
+						<p>Connect a Google Sheet, so everything is saved there and on your other devices.</p>
+						<p><button type="button" class="link" id="nudge-settings">Open Settings</button> · <button type="button" class="link" data-open-guide>How to set it up</button></p>
+						<button type="button" class="nudge-close" id="nudge-close" aria-label="Hide this">×</button>
+					</div>
+				</div>
+				<button type="button" id="open-settings"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+				<button type="button" id="open-guide"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><span>Guide</span></button>
+			</div>
+
+			<!-- ── One contact ─────────────────────── -->
+			<dialog id="card" aria-labelledby="card-name">
+				<div class="dialog-head"><h2 id="card-name"></h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<div id="card-body"></div>
+					<div class="row"><button type="button" id="card-edit">Edit</button><button type="button" id="card-download">Download vCard</button></div>
+				</div>
+			</dialog>
+
+			<!-- ── A group or tag, for the contacts selected ── -->
+			<dialog id="label-popup" class="small-dialog" aria-labelledby="label-title">
+				<div class="dialog-head"><h2 id="label-title"></h2><button type="button" data-close>Cancel</button></div>
+				<div class="dialog-body">
+					<form id="label-form">
+						<label for="label-name">Name</label>
+						<input id="label-name" type="text" list="label-names" maxlength="60" autocomplete="off">
+						<datalist id="label-names"></datalist>
+						<p class="error" id="label-status" role="alert"></p>
+						<div class="row"><button class="main" id="label-save">Add</button><button type="button" id="label-remove">Take out</button></div>
+					</form>
+				</div>
+			</dialog>
+
+			<!-- ── Settings ────────────────────────── -->
+			<dialog id="settings" aria-labelledby="settings-title">
+				<div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<h3 style="margin-top: 0">Sync</h3>
+					<p class="muted">Keeps your contacts on all your devices. The <button type="button" class="link" data-open-guide>Guide</button> shows how to set it up.</p>
+					<p class="sheet-state" id="sheet-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="sheet-state-text"></span></p>
+					<div><label for="sheet-url">Script address</label><input id="sheet-url" data-copy type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div><label for="sheet-key">Key</label><input id="sheet-key" data-copy type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+					<div class="row"><button type="button" class="main" id="connect">Save</button><button type="button" id="edit-sheet">Edit</button></div>
+					<div class="row" id="disconnect-row"><button type="button" class="quiet" id="disconnect" hidden>Disconnect this device</button></div>
+					<p class="muted" id="connect-status" role="status"></p>
+					</section>
+					<section class="part">
+					<h3>Import</h3>
+					<p class="muted">Bring in contacts from a vCard file (.vcf), or drop one anywhere on the page. The <button type="button" class="link" data-open-guide="guide-import">Guide</button> shows how to get one from iCloud, Google or your phone.</p>
+					<div class="row"><button type="button" id="import-pick">Choose a vCard file</button></div>
+					<input type="file" id="import-file" accept=".vcf,.vcard,text/vcard,text/x-vcard" multiple hidden>
+					</section>
+					<section class="part">
+					<h3>Export</h3>
+					<p class="muted">Everything on this device, as a spreadsheet file. For another address book, use <b>Download vCard</b> on the Contacts tab instead. It imports back as it is.</p>
+					<div class="row"><button type="button" id="export">Download CSV</button></div>
+					</section>
+					<section class="part" data-safety></section>  <!-- filled by safety.js -->
+				</div>
+			</dialog>
+
+			<!-- ── Guide ───────────────────────────── -->
+			<dialog id="guide" aria-labelledby="guide-title">
+				<div class="dialog-head"><h2 id="guide-title">Guide</h2><button type="button" data-close>Done</button></div>
+				<div class="dialog-body">
+					<section class="part">
+					<h3 style="margin-top: 0">What it's for</h3>
+					<p>This is an archive: a full copy of your contacts that you own, whatever phone or email you use. It doesn't sync with your phone's contacts. You bring vCards in, and take vCards out.</p>
+					</section>
+					<section class="part">
+					<h3 id="guide-import">Importing contacts</h3>
+					<p>Get a vCard file (.vcf), then choose it in Settings or drop it on the page:</p>
+					<ul>
+						<li><b>iPhone:</b> in Contacts, tap <b>Lists</b>, press and hold a list, then <b>Export</b>.</li>
+						<li><b>iCloud:</b> at icloud.com, open Contacts, select everyone, and choose <b>Export vCard</b>.</li>
+						<li><b>Google:</b> at contacts.google.com, choose <b>Export</b>, then <b>vCard</b> (not CSV).</li>
+						<li><b>Android:</b> in Contacts, look for <b>Export to file</b>.</li>
+					</ul>
+					<p>You'll see how many it found before anything changes. Importing again is safe. Someone you already have, going by their card, or by name plus a shared phone or email, isn't added twice: only what was missing is filled in, and nothing you have is replaced.</p>
+					<p>Google labels and Apple lists come in as groups. Details without a box here, like nicknames and anniversaries, are kept and go back out in your vCards. Pictures aren't kept.</p>
+					</section>
+					<section class="part">
+					<h3>People and organizations</h3>
+					<p>Each contact is a <b>person</b> or an <b>organization</b>, like a company or a government office. The list shows both. Tap <b>People</b> or <b>Organizations</b> above it to see only those, and tap it again to see everyone. Imported cards are sorted for you: a card marked as an organization, or with an organization but nobody's name, is an organization. To change one, edit it.</p>
+					</section>
+					<section class="part">
+					<h3>Groups and tags</h3>
+					<p>Both work the same way, and a contact can have several. A <b>group</b> suits people who belong together and you'd download together, like a crew or an organization. A <b>tag</b> suits something you'd search for, like "driller" or "met at Open House".</p>
+					<p>To sort many at once, tap <b>Select</b>, tick them, then <b>Group</b> or <b>Tag</b>. Search or filter first, and <b>Select all</b> takes everyone found. Rename or remove groups and tags under <b>Organize</b>.</p>
+					</section>
+					<section class="part">
+					<h3>Downloading vCards</h3>
+					<p><b>Download vCard</b> saves whoever the list is showing: everyone, or just a group, tag or search. Open a contact to download only that one, or use <b>Select</b> to pick.</p>
+					<p>Open the file on your phone to add them to its contacts. Phones usually add rather than replace, so you can end up with two of someone who's already there. Groups and tags are in the file as categories, which some apps ignore, so treat this as the master copy.</p>
+					</section>
+					<section class="part">
+					<h3>Duplicates</h3>
+					<p><b>Organize</b> shows contacts that look like the same person: the same name, the same email, or the same phone where the names don't disagree. <b>Merge</b> puts everything in the fullest one. Where they differ, like two job titles, the other goes in the notes. <b>Keep separate</b> stops them being suggested again.</p>
+					</section>
+					<section class="part">
+					<h3>Saving</h3>
+					<p>Contacts save on this device right away, even offline, and go to your Google Sheet when you're online, in a tab called "Contacts". You can read and fix them there too: phones, emails and addresses are one to a line.</p>
+					</section>
+					<section class="part">
+					<h3 id="guide-setup">Setting up your Google Sheet</h3>
+					<p>This keeps your contacts in a Google Sheet in your own Drive, backed up and on all your devices. It takes about five minutes, once, and is easiest on a computer. Each other device then just needs the address and key it gives you.</p>
+					<p><b>In short</b>, if you know Apps Script: paste the script into the Sheet’s Apps Script project, run <b>setup</b> for your key, deploy it as a web app (execute as you, access for Anyone), and paste the <code>/exec</code> address and the key in Settings.</p>
+					<p>Give it a Sheet of its own, apart from the other trackers’, so other people’s details stay private even if you share those.</p>
+<ol class="setup-steps">
+						<li><b>Make the Sheet.</b> Open <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>. Click <b>Untitled spreadsheet</b> at the top left and name it something you’ll recognise, like <b>Contacts</b>. Leave it empty: the tracker adds its own tabs.</li>
+						<li><b>Open Apps Script.</b> In the Sheet’s menu, choose <b>Extensions → Apps Script</b>. A code editor opens in a new tab. Click <b>Untitled project</b> at the top and name it too, like <b>Contacts sync</b>; that’s the name Google shows when it asks for permission.</li>
+						<li><b>Paste in the script.</b> Select everything in the editor (Ctrl+A, or ⌘A on a Mac), delete it, and paste this in. Then save: the disk icon, or Ctrl+S (⌘S). <button type="button" id="copy-script" style="display: flex; width: fit-content; min-height: 36px; margin-top: 0.5rem">Copy the script</button></li>
+						<li><b>Run setup.</b> In the toolbar above the code, the menu beside <b>Run</b> should say <b>setup</b>; pick it if not. Click <b>Run</b>. The first time, Google asks for permission:
+							<ul>
+								<li>Click <b>Review permissions</b> and choose your account.</li>
+								<li>Google warns that it hasn’t verified the app. That’s expected for a script of your own. Click <b>Advanced</b>, then <b>Go to Contacts sync (unsafe)</b>.</li>
+								<li>Click <b>Allow</b>. It asks for your spreadsheets, so it can use this Sheet (it only touches the Sheet it’s in), and your Drive, which is only used for pictures you upload, like book covers.</li>
+							</ul></li>
+						<li><b>Copy your key.</b> The <b>Execution log</b> opens at the bottom of the page, under the code, with a line like <code>Your key: 3f9c…</code>. Copy just the key, everything after “Your key:”. If you don’t see the log, click <b>Execution log</b> in the toolbar. Can’t find the key later? Run <b>setup</b> again: it shows the same key.</li>
+						<li><b>Deploy it as a web app.</b> This gives the script an address the tracker can reach.
+							<ul>
+								<li>Click the blue <b>Deploy</b> button at the top right, then <b>New deployment</b>.</li>
+								<li>Next to <b>Select type</b>, click the gear and choose <b>Web app</b>.</li>
+								<li><b>Description</b>: anything, or leave it blank.</li>
+								<li><b>Execute as</b>: <b>Me</b>. The script then works with your access to your own Sheet.</li>
+								<li><b>Who has access</b>: <b>Anyone</b>. This lets the tracker reach the script from your browser. Your key is what keeps everyone else out. (No <b>Anyone</b> option? Some work accounts turn it off; use a personal Google account.)</li>
+								<li>Click <b>Deploy</b>. If Google asks for permission again, allow it as in step 4.</li>
+								<li>Copy the <b>Web app</b> URL with its <b>Copy</b> button. It starts with <code>https://script.google.com/macros/s/</code> and ends with <code>/exec</code>. (Not the Deployment ID, and not an address ending in <code>/dev</code>.)</li>
+							</ul></li>
+						<li><b>Connect the tracker.</b> Paste the address and the key in Settings, under <b>Saving</b> with <b>Google Sheet</b> chosen, and tap <b>Save</b>. In a moment the status line says <b>Synced</b>, and the tracker’s tabs appear in your Sheet.</li>
+					</ol>
+					<p><b>On your other devices</b>, paste the same address and key into Settings. A password manager is a good place to keep them.</p>
+					<p><b>If something’s not right:</b></p>
+					<ul>
+						<li><b>“The key is wrong”</b>: copy it again from the Execution log, with no spaces before or after.</li>
+						<li><b>“Sent back a web page”</b>: the address must end in <code>/exec</code>, and <b>Who has access</b> must be <b>Anyone</b>. To check, use <b>Deploy → Manage deployments</b>.</li>
+						<li><b>Your key got out</b>: pick <b>newKey</b> beside <b>Run</b> and run it, then paste the new key into Settings on each device.</li>
+						<li><b>Pasting in a newer script later</b>: save, then use <b>Deploy → Manage deployments</b>, click the pencil, set <b>Version</b> to <b>New version</b>, and click <b>Deploy</b>. The address stays the same. (A <b>New deployment</b> would give you a new address to paste everywhere.)</li>
+					</ul>
+					</section>
+					<section class="part">
+					<h3 id="guide-file">Saving to a file instead</h3>
+					<p>A computer that can't reach Google, or where you'd rather not use it, can save to a file on that computer instead. In Settings, under Saving, choose <b>File</b>, then <b>Create a new file</b> (or <b>Use an existing file</b> the tracker made).</p>
+					<ul>
+						<li>The file is updated after every change, and read back whenever you open the tracker or come back to it.</li>
+						<li>Keep it in a Koofr, OneDrive or Google Drive folder and it reaches your other computers too: choose <b>Use an existing file</b> there. Before each save the tracker reads the file, so what another computer added is kept.</li>
+						<li>It needs Chrome or Edge on a computer. Phones keep using the Google Sheet. Each visit the browser asks once before the page may change the file: tap <b>Allow</b> beside the saving line.</li>
+						<li>Switching brings everything on this device along to the new place, the Sheet or the file.</li>
+					</ul>
+					<p>It's a JSON file, plain text with one row per line, and the same tables as the Sheet. This choice is for this computer only.</p>
+					</section>
+					<section class="part">
+					<h3>Privacy</h3>
+					<p>Your contacts go only to your own Google Sheet (or a file you choose), and are kept on this device so it works offline. Only someone with the key can read or change them through the script.</p>
+					</section>
+				</div>
+			</dialog>
+		</main>
+
+		<script src="/projects/assets/js/2026-12-23/dates.js"></script>  <!-- dates in numbers as yyyy-mm-dd -->
+		<script src="/projects/assets/js/2026-12-23/choices.js"></script>  <!-- tapping a picked choice again unpicks it -->
+		<script src="assets/js/vcard.js"></script>
+		<script src="assets/js/contacts.js"></script>
+
+		<script src="/projects/assets/js/2026-12-23/sync.js"></script>  <!-- saving and syncing: the Sheet, or a file on this computer -->
+		<script src="/projects/assets/js/2026-12-23/tracker.js"></script>  <!-- what every tracker's page does the same way: messages, the Sheet connection, export -->
+		<script src="/projects/assets/js/2026-12-23/import.js"></script>  <!-- importing from a file -->
+		<script src="assets/js/app.js"></script>
+	</body>
+</html>
