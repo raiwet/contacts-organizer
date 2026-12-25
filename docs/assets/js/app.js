@@ -1,4 +1,4 @@
-(function () {
+Tracker.start(function () {
 	const { $, el, newId, today, growToFit, pencilButton, binButton, saved, savedConnection, saveRows, deleteRows, view, say, ask, askDelete, formProblem, connectionSettings, download, downloadCsv, fileName, importer, keepSyncing } = Tracker;  // the parts every tracker shares
 	const STORAGE_KEY = 'contacts-organizer', CONNECTION_KEY = 'contacts-sheet';  // its own Sheet, apart from the trackers
 	const PAGE = 100;  // contacts shown at a time
@@ -454,4 +454,4 @@
 	showSync();
 	sync();
 	keepSyncing(syncer, () => data.lastSync);
-})();
+});
