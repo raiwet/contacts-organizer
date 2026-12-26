@@ -4,6 +4,15 @@ An archive of contacts that isn't tied to Apple or Google: import vCards, sort p
 
 Live at **[raiwet.ca/contacts-organizer](https://raiwet.ca/contacts-organizer/)**, served by GitHub Pages from `docs/`.
 
+## Before relying on it
+
+- **Pictures aren't kept.**
+- **Merging goes by name plus a shared phone or email,** so check the matches: family members can share a number.
+- **vCards differ from app to app.** Some apps ignore groups and tags, or put unusual fields somewhere else. Try a few before replacing a whole address book, and keep the original export.
+- **It holds other people's details.** Be careful about who can open the Sheet.
+- **What's only on the device can be lost.** An iPhone's or iPad's browser can erase it after about a week without a visit, unless the tool's on the Home Screen, which keeps a separate copy of its own. Connect a Sheet, or save a backup.
+- **Anyone with the Sheet's address and key, or its connection link, can read and change what's in it.** Treat them like a password.
+
 ## Files
 
 | File | What it is |
